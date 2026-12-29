@@ -80,7 +80,7 @@ class BaseDriver(Component):
     @property
     def busy(self) -> bool:
         """Busy when either locked or the queue has outstanding entries"""
-        return not self._queue.empty and super().busy
+        return not self._queue.empty or super().busy
 
     @property
     def queued(self) -> int:
@@ -173,11 +173,11 @@ class BaseDriver(Component):
         while True:
             # Pickup next event to drive
             obj = await self._get_from_queue()
+            # Lock out the driver (prevents shutdown mid-stimulus)
+            await self.lock()
             # Wait until reset is deasserted
             while self.rst.value == self.tb.rst_active_value:
                 await RisingEdge(self.clk)
-            # Lock out the driver (prevents shutdown mid-stimulus)
-            await self.lock()
             # Set the timestamp where the transaction was about to be driven
             obj.timestamp = get_sim_time(units="ns")
             # Notify any pre-drive subscribers
